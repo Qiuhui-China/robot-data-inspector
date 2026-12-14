@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Data Inspector · Episode boundaries</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f1;color:#152e37;font:16px/1.65 system-ui,"PingFang SC",sans-serif}
+main{max-width:880px;margin:auto;padding:32px 22px}header,footer,nav,.stat{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,footer,.stat{justify-content:space-between}header{font:650 13px ui-monospace,monospace;color:#19675e;letter-spacing:.06em}
+button{font:inherit;font-size:14px;background:none;color:inherit;cursor:pointer;border:1px solid #bccdc9;padding:8px 13px;border-radius:8px}
+button[aria-pressed=true]{background:#103f40;color:white;border-color:#103f40}button:hover{border-color:#176b65}button:focus-visible{outline:3px solid #f99512;outline-offset:3px}
+h1{font-size:clamp(26px,4.2vw,39px);line-height:1.25;margin:24px 0 10px;letter-spacing:-.025em}
+p{margin:0 0 14px}nav{margin:20px 0 14px}section{background:white;border:1px solid #d7dfd9;border-radius:13px;padding:20px}
+.stat{border-bottom:1px solid #e5ebe6;padding-bottom:12px;font-size:14px}.stat b{padding:3px 9px;border-radius:5px;background:#ebf3ed;color:#155f48}
+.stat .fail{background:#fff0d9;color:#8a390b}#input{margin:15px 0;font-size:15px}
+.grid{display:grid;grid-template-columns:7em 1fr 1fr;gap:14px;align-items:center;margin:10px 0;font-size:14px}
+.grid span{color:#435e62}.group{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cell{text-align:center;padding:12px 2px;background:#ecf0ed;border-radius:6px;font-weight:600}
+.A{background:#ffe0d7;color:#932b16}.B{background:#dfeaff;color:#164994}
+.wrong{outline:2px dashed #933008;outline-offset:1px}.cell small{display:block;font-size:12px;font-weight:500}
+#why{margin:18px 0 0;padding-top:13px;border-top:1px solid #dce5de}
+.hint,footer{font-size:14px;color:#476061}.hint{margin:12px 0}footer{padding-top:16px;border-top:1px solid #d9e4db}
+a{color:#165d59;text-underline-offset:3px}
+@media(max-width:570px){main{padding:20px 14px}section{padding:14px}.grid{grid-template-columns:1fr 1fr;gap:10px}.grid span{grid-column:1/-1}.cell{padding:9px 1px}
+button{font-size:13px;padding:7px 9px}header{font-size:11px}nav{gap:5px}.cell small{font-size:11px}.stat{font-size:13px}}
+</style></head>
+<body><main>
+<header>ROBOT DATA INSPECTOR <button id="lang" lang="en">English</button></header>
+<h1 id="title"></h1><p id="intro"></p>
+<nav id="scenarios"><button></button><button></button><button></button></nav>
+<section aria-live="polite">
+<div class="stat"><span id="total"></span><b id="verdict"></b></div>
+<p id="input"></p><div id="tracks"></div><p id="why"></p>
+</section>
+<p class="hint" id="scope"></p>
+<footer><span>01 / EPISODE BOUNDARIES</span><a href="https://github.com/D-Robotics/robot-learning-platform/pull/129">D-Robotics PR #129 ↗</a></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const buttons=[...el('scenarios').querySelectorAll('button')];
+let en=false, scenario=0;
+const t=(zh,english)=>en?english:zh;
+function track(label,frames,showSource){
+ const row=document.createElement('div');
+ row.className='grid';
+ const name=document.createElement('span'); name.textContent=label; row.append(name);
+ for(const [index,part] of frames.entries()){
+  const group=document.createElement('div'); group.className='group';
+  for(const item of part){
+   const cell=document.createElement('div'); cell.className='cell'; cell.textContent=item;
+   if(showSource){
+    const wrong=item!==['A','B'][index];
+    cell.classList.add(item); if(wrong)cell.classList.add('wrong');
+    const note=document.createElement('small');
+    note.textContent=wrong?t('跨段错配','Mismatch'):t('来源一致','In place');
+    cell.append(note);
+   }
+   group.append(cell);
+  }
+  row.append(group);
+ }
+ el('tracks').append(row);
+}
+function draw(){
+ document.documentElement.lang=t('zh-CN','en'); el('lang').lang=t('en','zh-CN');
+ el('lang').textContent=t('English','中文');
+ el('title').textContent=t('总帧数对了，第二个动作怎么配错了？','Four frames. Four actions. One wrong match.');
+ el('intro').textContent=t('两次示范各有两行动作。红色 A 和蓝色 B 标出画面的真实来源。换一组输入，看看只检查总数会漏掉什么。','Each episode has two action rows. Red A and blue B mark frame origins. Change the input to see what a total count misses.');
+ const labels=t(['独立视频 1 + 3','独立视频 2 + 2','共享分片 1 + 3'],['Clips 1 + 3','Clips 2 + 2','Shards 1 + 3']);
+ buttons.forEach((button,i)=>{button.textContent=labels[i];button.setAttribute('aria-pressed',String(scenario===i))});
+ el('total').textContent=t('4 行动作 · 4 帧画面','4 actions · 4 frames');
+ el('verdict').textContent=t(['两段计数异常','逐段计数匹配','共享分片 · 不适用'],['2 count mismatches','Counts match by ID','Shared shards · out of scope'])[scenario];
+ el('verdict').className=scenario===0?'fail':'';
+ el('input').textContent=[
+  t('视频 A 只有一帧 A，视频 B 却有三帧 B。把两个文件接在一起，再按动作数切分。','Clip A contains A. Clip B contains B, B, B. Concatenate them and split at the action boundary.'),
+  t('视频 A 和 B 都有两帧，文件边界和动作边界重合。','Each clip has two frames. File and episode boundaries coincide.'),
+  t('分片 1 存 A，分片 2 存 A、B、B。第二个文件在示范 A 结束前就开始了。','Shard 1 contains A. Shard 2 contains A, B, B. The second file starts before episode A ends.')
+ ][scenario];
+ el('tracks').replaceChildren();
+ track(t('动作行','Actions'),[['A1','A2'],['B1','B2']],false);
+ const stream=scenario===0?'ABBB':'AABB';
+ const parts=[stream.slice(0,2),stream.slice(2)];
+ track(t('按行数切分','Split by rows'),parts,true);
+ if(scenario===0)track(t('再导出','Re-export'),parts,true);
+ el('why').textContent=[
+  t('B 的第一帧被配给了 A2。再导出后，两段各有两帧，原来的数量异常消失了。应在首次拼接前检查每个编号的原始文件。','B’s first frame lands on A2. Re-export creates two clips of two frames each, hiding the original count error. Check indexed clips before concatenating.'),
+  t('这个对照组的计数和来源都匹配。检查器只能确认数量，无法识别两段长度相同但内容被调换的录像。','Both counts and origins match here. The CLI checks counts only. It cannot detect swapped clips of equal length.'),
+  t('这是合法的跨文件存放。分片编号不能当成示范编号。需要基于元数据还原示范边界，本工具只直接检查独立视频。','This split is valid. Shard numbers do not identify episodes. Recover boundaries from metadata first. The CLI only checks per-episode clips.')
+ ][scenario];
+ el('scope').textContent=t('合成示意，A、B 对应样例编号 0、1。网页不读取你的文件。检查本地数据请运行 robot_inspect.py。','Synthetic illustration. A and B map to IDs 0 and 1. This page reads no files. Run robot_inspect.py to check your own data.');
+}
+buttons.forEach((b,i)=>b.onclick=()=>{scenario=i;draw()});
+el('lang').onclick=()=>{en=!en;draw()}; draw();
+</script></body></html>

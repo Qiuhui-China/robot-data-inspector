@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+*.mp4
+*.MP4
+*.parquet
+*.csv
+!examples/actions.csv
+!examples/aligned.csv
+!examples/mismatch.csv
+.env
+*.log
+*.zip
